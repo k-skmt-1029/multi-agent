@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================================
-# setup.sh - Initial setup for multi-agent system (macOS / Linux)
+# setup.sh - Initial setup for multi-agent system (Windows + WSL2)
 # ============================================================================
 set -euo pipefail
 
@@ -21,32 +21,31 @@ log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 echo ""
 echo "=========================================="
 echo "  Multi-Agent System - Initial Setup"
+echo "  (Windows + WSL2 optimized)"
 echo "=========================================="
 echo ""
 
-# --- 1. OS Detection ---
+# --- 1. OS / WSL2 Detection ---
 OS="$(uname -s)"
-case "$OS" in
-    Darwin) log_info "macOS detected" ;;
-    Linux)  log_info "Linux detected" ;;
-    *)      log_error "Unsupported OS: $OS"; exit 1 ;;
-esac
+IS_WSL2=false
+if [ "$OS" = "Linux" ] && grep -qi "microsoft" /proc/version 2>/dev/null; then
+    IS_WSL2=true
+    log_info "WSL2 detected"
+else
+    log_info "Linux detected"
+fi
+
+if [ "$OS" != "Linux" ]; then
+    log_error "This branch is optimized for Linux / WSL2. Detected: $OS"
+    exit 1
+fi
 
 # --- 2. tmux ---
 if command -v tmux &>/dev/null; then
     log_ok "tmux found: $(tmux -V)"
 else
     log_warn "tmux not found. Installing..."
-    if [ "$OS" = "Darwin" ]; then
-        if command -v brew &>/dev/null; then
-            brew install tmux
-        else
-            log_error "Homebrew not found. Install tmux manually: brew install tmux"
-            exit 1
-        fi
-    else
-        sudo apt-get update && sudo apt-get install -y tmux
-    fi
+    sudo apt-get update && sudo apt-get install -y tmux
     log_ok "tmux installed: $(tmux -V)"
 fi
 
@@ -54,7 +53,7 @@ fi
 if command -v python3 &>/dev/null; then
     log_ok "Python3 found: $(python3 --version)"
 else
-    log_error "Python3 not found. Please install Python 3.9+"
+    log_error "Python3 not found. Install: sudo apt-get install -y python3 python3-venv"
     exit 1
 fi
 
@@ -68,25 +67,24 @@ log_info "Installing PyYAML..."
 "$SCRIPT_DIR/.venv/bin/pip" install -q PyYAML
 log_ok "PyYAML installed"
 
-# --- 4. File watcher (fswatch for macOS, inotify-tools for Linux) ---
-if [ "$OS" = "Darwin" ]; then
-    if command -v fswatch &>/dev/null; then
-        log_ok "fswatch found"
-    else
-        log_warn "fswatch not found. Installing..."
-        if command -v brew &>/dev/null; then
-            brew install fswatch
-        else
-            log_warn "Homebrew not found. Install fswatch manually for event-driven inbox. Falling back to polling."
-        fi
-    fi
+# --- 4. File watcher (inotify-tools) ---
+if command -v inotifywait &>/dev/null; then
+    log_ok "inotifywait found"
 else
-    if command -v inotifywait &>/dev/null; then
-        log_ok "inotifywait found"
+    log_warn "inotifywait not found. Installing..."
+    sudo apt-get install -y inotify-tools
+    log_ok "inotify-tools installed"
+fi
+
+# Check inotify watch limit (common WSL2 issue)
+if $IS_WSL2; then
+    WATCH_LIMIT=$(cat /proc/sys/fs/inotify/max_user_watches 2>/dev/null || echo "0")
+    if [ "$WATCH_LIMIT" -lt 65536 ]; then
+        log_warn "inotify watch limit is low ($WATCH_LIMIT). Recommend increasing:"
+        log_info "  echo 'fs.inotify.max_user_watches=524288' | sudo tee -a /etc/sysctl.conf"
+        log_info "  sudo sysctl -p"
     else
-        log_warn "inotifywait not found. Installing..."
-        sudo apt-get install -y inotify-tools
-        log_ok "inotify-tools installed"
+        log_ok "inotify watch limit OK ($WATCH_LIMIT)"
     fi
 fi
 
@@ -95,7 +93,16 @@ if command -v claude &>/dev/null; then
     log_ok "Claude Code CLI found"
 else
     log_warn "Claude Code CLI not found."
-    log_info "Install: npm install -g @anthropic-ai/claude-code"
+    if command -v npm &>/dev/null; then
+        log_info "Install: npm install -g @anthropic-ai/claude-code"
+    elif command -v npx &>/dev/null; then
+        log_info "Or run directly: npx @anthropic-ai/claude-code"
+    else
+        log_warn "npm/npx not found. Install Node.js first:"
+        log_info "  sudo apt-get install -y nodejs npm"
+        log_info "  (or use nvm: https://github.com/nvm-sh/nvm)"
+        log_info "Then: npm install -g @anthropic-ai/claude-code"
+    fi
     log_info "After installing, run: claude --dangerously-skip-permissions"
     log_info "  -> Log in with your Anthropic account"
     log_info "  -> Accept 'Bypass Permissions'"

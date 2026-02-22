@@ -1,6 +1,6 @@
-# Multi-Agent System
+# Multi-Agent System (Windows + WSL2)
 
-**Claude Code + tmux によるマルチエージェント並列開発プラットフォーム**
+**Claude Code + tmux によるマルチエージェント並列開発プラットフォーム — Windows + WSL2 最適化版**
 
 コマンド1つで複数のAIエージェントが並列稼働し、タスクを分散処理します。
 
@@ -113,16 +113,19 @@ Crew が自分のinboxを読んで作業開始
 
 ### 必要環境
 
-| 要件 | インストール方法 |
-|------|-----------------|
-| tmux | `brew install tmux` (macOS) / `apt install tmux` (Linux) |
-| Python 3.9+ | macOS標準 or `brew install python3` |
+| 要件 | 説明 |
+|------|------|
+| WSL2 + Ubuntu | 推奨ディストリビューション（`wsl --install -d Ubuntu`） |
+| Windows Terminal | 推奨ターミナル（Microsoft Store からインストール） |
+| tmux | `sudo apt-get install tmux` |
+| Python 3.9+ | `sudo apt-get install python3 python3-venv` |
+| Node.js | `sudo apt-get install nodejs npm`（または nvm 推奨） |
 | Claude Code CLI | `npm install -g @anthropic-ai/claude-code` |
 
 ### 初回セットアップ
 
 ```bash
-# 1. クローン
+# 1. クローン（WSL2 内で実行）
 git clone <repo-url> ~/multi-agent
 cd ~/multi-agent
 
@@ -133,6 +136,9 @@ cd ~/multi-agent
 claude --dangerously-skip-permissions
 #   → ブラウザでログイン → Bypass Permissions を承認 → /exit
 ```
+
+> **WSL2 Tips**: `claude` の認証時にブラウザが自動で開かない場合は、
+> 表示されたURLをWindows側ブラウザにコピー＆ペーストしてください。
 
 ### 起動
 
@@ -150,9 +156,9 @@ claude --dangerously-skip-permissions
 起動時の出力例:
 
 ```
-  Project:  my-app (/Users/you/my-app)
-  Base:     /Users/you/multi-agent
-  Work:     /Users/you/my-app/.multi-agent
+  Project:  my-app (/home/you/my-app)
+  Base:     /home/you/multi-agent
+  Work:     /home/you/my-app/.multi-agent
   Sessions: control-my-app / station-my-app
 
   Project rules found: CLAUDE.md .editorconfig
@@ -349,13 +355,16 @@ Commander:
 
 | 症状 | 対処 |
 |------|------|
-| `tmux: command not found` | `brew install tmux` (macOS) |
+| `tmux: command not found` | `sudo apt-get install tmux` |
 | Claude CLIが見つからない | `npm install -g @anthropic-ai/claude-code` |
 | エージェントが反応しない | `tmux attach -t station-{project}` で状態確認 |
-| inbox_watcherが動かない | `brew install fswatch` (macOS) |
+| inbox_watcherが動かない | `sudo apt-get install inotify-tools` |
+| inotify watch数の上限エラー | `echo 'fs.inotify.max_user_watches=524288' \| sudo tee -a /etc/sysctl.conf && sudo sysctl -p` |
 | セッションが残っている | `make stop-all` で全停止 |
 | `.multi-agent/` が見つからない | `./start.sh <project>` で自動生成される |
 | プロジェクトルールが無視される | `CLAUDE.md` 等がプロジェクトルートにあるか確認 |
+| WSL2でブラウザが開かない | `claude` 認証時に表示されるURLをWindows側ブラウザにコピー |
+| Windows Terminal でフォントが崩れる | 設定 → プロファイル → フォントで等幅フォント（Cascadia Code等）を指定 |
 
 ---
 
@@ -381,7 +390,7 @@ Commander:
 | 直接メッセージの問題 | YAMLの解決策 |
 |---------------------|-------------|
 | クラッシュでメッセージ消失 | ファイルは再起動後も残る |
-| ポーリングでAPI浪費 | fswatch/inotifywait はイベント駆動 |
+| ポーリングでAPI浪費 | inotifywait はイベント駆動 |
 | デバッグが困難 | YAMLファイルを開けば履歴が見える |
 
 ---

@@ -1,5 +1,5 @@
 #!/bin/bash
-# inbox_watcher.sh -- Watch for inbox changes and nudge agent
+# inbox_watcher.sh -- Watch for inbox changes and nudge agent (WSL2 optimized)
 # Usage: bash scripts/inbox_watcher.sh <agent_id> <pane_target>
 #
 # Finds .multi-agent/ by MULTI_AGENT_WORK_DIR env var or walking up from CWD.
@@ -23,13 +23,11 @@ fi
 
 echo "[inbox_watcher] Watching $INBOX for $AGENT_ID -> $PANE_TARGET"
 
-# Detect file watcher backend
-if command -v fswatch &>/dev/null; then
-    WATCHER="fswatch"
-elif command -v inotifywait &>/dev/null; then
+# Detect file watcher backend: inotifywait preferred, polling as fallback
+if command -v inotifywait &>/dev/null; then
     WATCHER="inotifywait"
 else
-    echo "[inbox_watcher] WARNING: No file watcher found. Using polling." >&2
+    echo "[inbox_watcher] WARNING: inotifywait not found. Using polling. Install: sudo apt-get install -y inotify-tools" >&2
     WATCHER="poll"
 fi
 
@@ -58,13 +56,6 @@ except: print(0)
 }
 
 case "$WATCHER" in
-    fswatch)
-        fswatch -1 "$INBOX" | while read -r _; do
-            sleep 0.5
-            nudge_agent
-        done
-        exec "$0" "$AGENT_ID" "$PANE_TARGET"
-        ;;
     inotifywait)
         while true; do
             inotifywait -q -e modify "$INBOX" 2>/dev/null
@@ -76,7 +67,7 @@ case "$WATCHER" in
         LAST_MOD=0
         while true; do
             sleep 3
-            CURRENT_MOD=$(stat -f %m "$INBOX" 2>/dev/null || stat -c %Y "$INBOX" 2>/dev/null || echo "0")
+            CURRENT_MOD=$(stat -c %Y "$INBOX" 2>/dev/null || echo "0")
             if [ "$CURRENT_MOD" != "$LAST_MOD" ]; then
                 LAST_MOD="$CURRENT_MOD"
                 nudge_agent

@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================================
-# start.sh - Launch multi-agent tmux sessions
+# start.sh - Launch multi-agent tmux sessions (WSL2 optimized)
 # ============================================================================
 set -euo pipefail
 
