@@ -1,0 +1,39 @@
+# multi-agent system settings
+version: "1.0"
+
+# Language: ja = Japanese only, en = Japanese + English translation
+language: ja
+
+# Agent configuration
+agents:
+  mission-control:
+    model: "claude-opus-4-6"
+    session: "control"
+    pane: 0
+  commander:
+    model: "claude-sonnet-4-6"
+    session: "station"
+    pane: 0
+  crew1:
+    model: "claude-sonnet-4-6"
+    session: "station"
+    pane: 1
+  crew2:
+    model: "claude-sonnet-4-6"
+    session: "station"
+    pane: 2
+  crew3:
+    model: "claude-sonnet-4-6"
+    session: "station"
+    pane: 3
+  navigator:
+    model: "claude-sonnet-4-6"
+    session: "station"
+    pane: 4
+
+# Screenshot path (optional)
+# screenshot:
+#   path: "/path/to/screenshots"
+
+# ntfy push notification (optional)
+# ntfy_topic: "control-yourname"
